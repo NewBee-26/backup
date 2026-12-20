@@ -2057,7 +2057,10 @@ function mpInit() {
     if (!State.mp.room) return;
     try {
       Net.send({ t: "bye", id: getMyId(), host: State.mp.isHost });
-      if (State.mp.isHost) Net.clearLobby(State.mp.code);
+      if (State.mp.isHost) {
+        Net.clearLobby(State.mp.code);
+        Net.clearRoom(State.mp.code); // B1：关页时尽力清快照（浏览器可能来不及发出，由接管和自救逻辑兜底）
+      }
     } catch (e) {}
   });
 }
@@ -2203,7 +2206,10 @@ function leaveRoom() {
   const room = State.mp.room;
   if (room) {
     Net.send({ t: "bye", id: getMyId(), host: State.mp.isHost });
-    if (State.mp.isHost) Net.clearLobby(room.code);
+    if (State.mp.isHost) {
+      Net.clearLobby(room.code);
+      Net.clearRoom(room.code); // B1：把房间快照也清掉，防后来者拿到死房间
+    }
   }
   stopMpLoop();
   clearBots();
@@ -2267,7 +2273,16 @@ function mpLoop() {
       ),
     );
     if (Net.online && now - (mp.lastPush || 0) >= pingMs) mpSendHello();
-    if (mp.room && now - mp.lastStateAt > MP_TIMEOUT) takeOverRoom();
+    if (mp.room && now - mp.lastStateAt > MP_TIMEOUT) {
+      // B1：超时没收到房主快照时分两种——我在成员名单里，说明是老成员，
+      // 可以接管；不在名单里，说明我进的是残留的死房间（房主已走、
+      // 快照没清掉），自救退出，否则会永远卡在这里
+      if (mp.room.players.some((p) => p.id === getMyId())) takeOverRoom();
+      else {
+        toast("房间已解散", 2600);
+        leaveRoom();
+      }
+    }
   }
 }
 function mpSendHello() {
@@ -2331,11 +2346,15 @@ function prunePlayers() {
 function takeOverRoom() {
   const room = State.mp.room;
   if (!room || !room.players.some((p) => p.id === getMyId())) return;
+  // B1：算接管顺序时先把旧房主排除——能走到这里说明旧房主已超时离线，
+  // 而成员端不会清理名单，他还挂在里面。不排除的话，能不能接管
+  // 取决于谁的编号碰巧排在前面（约一半概率永远没人接管）
   const ids = room.players
-    .filter((p) => !p.bot)
+    .filter((p) => !p.bot && p.id !== room.hostId)
     .map((p) => p.id)
     .sort();
   if (ids[0] !== getMyId()) return;
+  room.players = room.players.filter((p) => p.id !== room.hostId);
   State.mp.isHost = true;
   room.hostId = getMyId();
   // C1⑧：快照不带 lastSeen，旧快照里的值又是按原房主时钟记的（有时差）。

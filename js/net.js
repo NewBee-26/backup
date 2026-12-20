@@ -334,6 +334,16 @@ const Net = {
       } catch (e) {}
     });
   },
+  /* B1：清掉房间快照（发空的保留消息，中转站就会删掉它）。
+     房主离开时调，否则过期快照一直挂着，后来者一进房就拿到一个死房间 */
+  clearRoom(code) {
+    if (!this.online || !code) return;
+    this.clients.forEach(({ c }) => {
+      try {
+        c.publish(this.gameTopic(code), "", { qos: 0, retain: true });
+      } catch (e) {}
+    });
+  },
   /* 全局排行榜：按名字 retained 一条，重玩即覆盖 */
   sendBoard(name, payload) {
     if (!this.online || !name) return false;
