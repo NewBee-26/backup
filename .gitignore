@@ -1,0 +1,17 @@
+# 内部优化方案文档（含漏洞细节，不进仓库）
+OPTIMIZATION_PLAN.md
+
+# Claude Code 会话数据
+.claude/
+
+# Playwright 截图等临时产物
+.playwright-mcp/
+
+# 系统文件
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 编辑器
+.vscode/
+.idea/

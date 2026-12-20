@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>热搜找不同 · 火眼金睛辨真伪，抢先发稿冲热搜！</title>
+<link rel="stylesheet" href="css/style.css?v=32">
+</head>
+<body>
+<canvas id="particles"></canvas>
+<div class="deco cam">📸</div>
+<div class="deco melon">🍉</div>
+<div class="deco fire1">🔥</div>
+<div class="deco fire2">🔥</div>
+<div class="deco hot1">HOT</div>
+<div class="deco hot2">爆</div>
+
+<button class="rule-btn" title="游戏规则">❓</button>
+<div id="toast" class="toast"></div>
+
+<!-- 首页 -->
+<section class="screen active" id="home">
+  <div class="home-inner">
+    <div class="neon-title">热搜找不同</div>
+    <div class="slogan-wrap"><span class="slogan">🔥 火眼金睛辨真伪 · 抢先发稿冲热搜 · 五章剧情等你打假 🔥</span></div>
+    <div class="words-row"><span>🔍 找破绽</span><span>✍️ 写爆款</span><span>🚀 冲热搜</span></div>
+    <div class="home-buttons">
+      <button class="btn" id="startSingleBtn">🎮 单人游玩</button>
+      <button class="btn cyan" id="homeCreateBtn">🏠 创建房间</button>
+      <button class="btn gold" id="homeJoinBtn">🚪 加入房间</button>
+      <button class="btn small ghost" id="homeBoardBtn">🏆 玩家排行榜</button>
+    </div>
+    <div class="section-sub" style="margin-top:10px">五章剧情 · 细节搜证 · 发文博弈 · AI主编点评 · 实时多人对战</div>
+  </div>
+</section>
+
+
+<!-- 输入真实姓名 -->
+<section class="screen" id="namegate">
+  <div class="name-wrap">
+    <div class="neon-title" style="font-size:40px">先报上你的大名</div>
+    <div class="section-sub">成绩会进入全员排行榜，请填写真实姓名</div>
+    <input id="realNameInput" class="nick-input" maxlength="16" placeholder="真实姓名（2-16 个字）">
+    <button class="btn" id="nameStartBtn">🎮 进入关卡选择</button>
+    <button class="btn small ghost" onclick="showScreen('home')">‹ 返回首页</button>
+  </div>
+</section>
+
+<!-- 玩家排行榜 -->
+<section class="screen" id="board">
+  <div class="navbar">
+    <button class="btn small ghost nav-back" id="boardBackBtn">‹ 返回</button>
+    <div class="neon-title" style="font-size:34px">玩家排行榜</div>
+    <span class="net-badge" id="boardNet">连接中…</span>
+  </div>
+  <div class="section-sub">实时更新 · 同一位玩家重玩后，新成绩会覆盖旧成绩</div>
+  <div class="panel board-panel board-mount" id="boardList"></div>
+  <button class="btn small ghost" id="renameBtn" style="margin-top:14px">✏️ 换个名字</button>
+</section>
+
+<!-- 关卡选择 -->
+<section class="screen" id="levels">
+  <div class="navbar">
+    <button class="btn small ghost nav-back" onclick="showScreen('home')">‹ 返回</button>
+    <div class="neon-title">关卡选择</div>
+  </div>
+  <div class="section-sub">按顺序解锁 · 由易到难 · 识破网红人设与行业乱象</div>
+  <div class="levels-grid" id="levelsGrid"></div>
+</section>
+
+<!-- 核心搜证 -->
+<section class="screen" id="game">
+  <div class="game-topbar">
+    <div class="chapter-pill" id="gameChapter">01 游戏主播直播间</div>
+    <div class="ev-count" id="evCount">🕵️ 证据 0/9</div>
+    <div class="timer" id="timer">00:00</div>
+    <div class="spacer"></div>
+    <div class="icon-btn-wrap"><div class="icon-btn" id="hintBtn" title="提示">💡</div><span class="hint-count" id="hintCount">3</span></div>
+    <div class="icon-btn" id="pauseBtn" title="暂停（空格）">⏸</div>
+  </div>
+  <div class="game-main">
+    <div class="image-stage" id="imageStage"></div>
+    <aside class="panel evidence-side">
+      <h3>🗂️ 证据清单</h3>
+      <div class="ev-list" id="evList"></div>
+    </aside>
+  </div>
+  <div class="mp-live hidden" id="mpLive">
+    <div class="mp-live-head">🥚 鸡蛋剩余 <b id="eggLeft">3</b> · 实时战况（点 🥚 糊住对手画面）</div>
+    <div class="mp-top3" id="mpTop3"></div>
+  </div>
+  <div class="game-bottombar">
+    <div class="bottom-tip" id="bottomTip">线索提示</div>
+    <button class="btn small btn-rush hidden" id="rushBtn">⚡ 抢先发稿</button>
+    <button class="btn small ghost" onclick="quitGame()">退出</button>
+  </div>
+</section>
+
+<!-- 证据图选择 -->
+<section class="screen" id="selectevidence">
+  <div class="section-title">押注 3 张随稿证据</div>
+  <div class="section-sub" id="selectHint"></div>
+  <div class="panel pick-wrap">
+    <div class="pick-grid" id="evidencePickGrid"></div>
+  </div>
+  <div class="panel pick-preview" id="pickPreview"></div>
+  <div class="btn-row" style="margin-top:12px">
+    <button class="btn" id="confirmPickBtn" disabled>确认配图 · 继续发文</button>
+  </div>
+  <div class="section-sub" style="margin-top:8px">⏱ 选图时间计入时效 · 只能带 3 张，押中最要害的那几条才算赢</div>
+</section>
+
+<!-- 发文策略 -->
+<section class="screen" id="publish">
+  <div class="pub-wrap">
+    <div class="neon-title" style="font-size:44px">挑一份稿子发出去</div>
+    <div class="panel evidence-summary" id="publishEvidence"></div>
+    <div class="section-sub" id="publishHint"></div>
+    <div class="article-grid" id="articleGrid"></div>
+    <div class="section-sub" style="margin-top:4px">三份稿子语气一致，差别只在把哪条证据拎上标题 · 押中最致命的，热度最高</div>
+    <button class="btn" id="confirmPubBtn">确认发布</button>
+  </div>
+</section>
+
+<!-- 实时热搜 -->
+<section class="screen" id="hotsearch">
+  <div class="section-title">实时热搜总榜</div>
+  <div class="section-sub">发布后 30 分钟战况 · 🔴 实时更新中</div>
+  <div class="hot-wrap" style="margin-top:18px">
+    <div class="panel hot-list">
+      <h2>🔥 娱乐热搜榜</h2>
+      <div id="hotList"></div>
+    </div>
+    <div class="panel hot-side">
+      <div class="tag">本关冲榜战绩</div>
+      <div>当前排名</div><div class="big-heat" id="mineRank">TOP 1</div>
+      <div>实时热度</div><div class="big-heat" id="mineHeat">9,865万</div>
+      <div>稿件评定 <span class="tag cyan" id="mineArt">热度爆料款</span></div>
+      <div>热度涨幅 <span style="color:#4ade80;font-weight:800" id="mineTrend">+420%</span></div>
+      <div class="chart" id="heatChart"></div>
+      <div class="danmu-box" id="danmuBox"></div>
+    </div>
+  </div>
+  <button class="btn gold" id="toPostBtn" style="margin-top:20px">📰 查看登报大图</button>
+</section>
+
+<!-- 登报大图 -->
+<section class="screen" id="post">
+  <div class="panel post-wrap">
+    <div class="post-head" id="postHead">💥 #热搜第一# 💥</div>
+    <div class="post-sub" id="postHeat">娱乐热搜榜 TOP 1 · 热度 9,865万</div>
+    <div class="post-card">
+      <div class="post-user"><div class="avatar">🍉</div><div><b id="postBlogger">吃瓜第一线</b><div style="font-size:12px;color:#b8a9d9">独家头条 · 认证吃瓜博主</div></div><span class="tag" style="margin-left:auto">📰 独家爆料</span></div>
+      <div class="post-title" id="postTitle">《实锤！顶流摄影师街拍竟全是AI造假？》</div>
+      <div class="post-copy" id="postCopy"></div>
+      <div class="post-images">
+        <div class="pi"><img id="postImgA" src="" alt=""><div class="pi-label">图A：官方洗白图</div></div>
+        <div class="pi b"><img id="postImgB" src="" alt=""><div class="pi-label">图B：后台偷拍原图</div></div>
+      </div>
+      <div class="post-ev-strip" id="postEvidenceStrip"></div>
+      <div class="post-stats"><span>👍 <span id="postLikes">12.8万</span></span><span>💬 <span id="postComments">4.6万</span></span><span>🔁 <span id="postShares">8.9万</span></span><span>🔥 热度飙升中</span></div>
+    </div>
+    <div class="post-score" id="postScoreBanner"></div>
+    <div class="post-ai" id="postAiComment"></div>
+  </div>
+  <div class="btn-row" style="margin-top:12px">
+    <button class="btn cyan small" id="savePostBtn">💾 保存登报截图</button>
+    <button class="btn small" id="toReviewBtn">✨ 查看结果</button>
+  </div>
+</section>
+
+<!-- AI 主编评定 -->
+<section class="screen" id="review">
+  <div class="section-title">AI 主编智能评定</div>
+  <div class="review-wrap" style="margin-top:20px">
+    <div class="panel ai-avatar">
+      <div class="ai-face">🤖</div>
+      <div class="tag cyan">AI 主编</div>
+      <div class="ai-scan">分析完成 · 100%</div>
+    </div>
+    <div class="panel review-main">
+      <h3>所选稿件：<span id="reviewArticle" style="color:#ffd45e"></span> <span class="tag" id="reviewTag"></span></h3>
+      <div id="reviewMetrics"></div>
+      <div class="ai-comment" id="aiComment"></div>
+    </div>
+  </div>
+  <button class="btn" id="toResultBtn" style="margin-top:22px">📊 查看最终结算</button>
+</section>
+
+<!-- 单人结算 -->
+<section class="screen" id="result">
+  <div class="result-wrap">
+    <div class="stars" id="stars">★★★★★</div>
+    <div class="grade" id="grade">S+</div>
+    <div class="result-heat" id="resultHeat">🔥 热度值 986万 · 全网第一</div>
+    <div class="panel result-card">
+      <div class="avatar">🤖</div>
+      <div class="comment" id="resultComment"></div>
+    </div>
+    <div class="score-grid" id="scoreGrid"></div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn small cyan" id="replayBtn">🔄 再玩一局</button>
+      <button class="btn small" id="backLevelsBtn">📋 返回选关</button>
+      <button class="btn small gold" id="nextBtn">➡️ 进入下一关</button>
+      <button class="btn small cyan" id="resultBoardBtn">🏆 查看排行榜</button>
+      <button class="btn small ghost" id="shareBtn">📤 分享战绩</button>
+    </div>
+  </div>
+</section>
+
+<!-- 单人通关总结算 -->
+<section class="screen" id="finalsummary">
+  <div class="summary-wrap">
+    <div class="neon-title" style="font-size:44px">🏆 五章通关 · 总编结算</div>
+    <div class="section-sub" style="margin-top:4px">五场舆论战全部收官，看看你的总成绩单</div>
+    <div class="summary-hero">
+      <div class="summary-grade" id="sumGrade">S</div>
+      <div>
+        <div class="summary-total"><span id="sumTotal">0</span><small> / 500 总分</small></div>
+        <div class="summary-avg" id="sumAvg">场均 0 分</div>
+      </div>
+    </div>
+    <div class="panel summary-chapters" id="sumChapters"></div>
+    <div class="panel summary-ach" id="sumAchievements"></div>
+    <div class="panel board-panel" style="width:min(900px,94vw);margin-top:16px">
+      <div class="board-head-line">🏆 全员实时排行榜 <span class="net-badge" id="sumBoardNet">连接中…</span></div>
+      <div id="sumBoardList" class="board-mount"></div>
+    </div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn small gold" id="sumReplayBtn">🔄 从头再战</button>
+      <button class="btn small" id="sumHomeBtn">🏠 返回首页</button>
+    </div>
+  </div>
+</section>
+
+<!-- 联机大厅 -->
+<section class="screen" id="lobby">
+  <div class="navbar">
+    <button class="btn small ghost nav-back" onclick="showScreen('home')">‹ 返回</button>
+    <div class="neon-title">联机大厅 · 实时对战</div>
+    <div class="net-badge" id="lobbyNet">连接中…</div>
+  </div>
+  <div class="lobby-wrap">
+    <div class="panel lobby-left">
+      <div class="tag">创建 / 加入房间</div>
+      <div class="field-label">输入 4 位房间号</div>
+      <div class="code-inputs"><input inputmode="numeric"><input inputmode="numeric"><input inputmode="numeric"><input inputmode="numeric"></div>
+      <button class="btn small" id="joinRoomBtn" style="margin-top:14px;width:100%">立即加入</button>
+      <div class="or-line">或</div>
+      <button class="btn small" id="randomBtn" style="width:100%;margin-bottom:12px">⚡ 快速匹配 · 进最热闹的房间</button>
+      <button class="btn small cyan" id="createRoomBtn" style="width:100%">🔒 创建房间 · 邀请好友</button>
+      <div class="field-label">我的昵称</div>
+      <input id="nicknameInput" maxlength="12" placeholder="输入昵称" class="nick-input">
+      <div class="lobby-hint">💡 好友不用注册：把邀请链接发给他，点开就自动进同一个房间。</div>
+    </div>
+    <div class="panel lobby-right">
+      <div class="lobby-head">
+        <h2>实时房间列表</h2>
+        <span class="lobby-count" id="lobbyCount"></span>
+      </div>
+      <div class="room-list" id="roomList"></div>
+      <div class="section-sub" style="margin-top:14px;text-align:left">列表来自实时服务器，自动刷新；房间散了会自动消失。</div>
+    </div>
+  </div>
+</section>
+
+<!-- 对战房间 -->
+<section class="screen" id="room">
+  <div class="room-wrap">
+    <div class="room-head">
+      <button class="btn small ghost" onclick="leaveRoom()">‹ 退出</button>
+      <div class="neon-title" style="font-size:40px">对战房间</div>
+      <div class="room-code">房间号：<b id="roomCode">0000</b>
+        <button class="btn small ghost" onclick="copyInvite()">复制邀请链接</button>
+      </div>
+      <div class="net-badge" id="roomNet">连接中…</div>
+    </div>
+    <div class="room-body">
+      <div class="panel room-level">
+        <div class="tag" style="margin-bottom:8px">本局关卡</div>
+        <img id="roomLevelImg" src="" alt="">
+        <h2 style="margin:12px 0 6px;font-size:20px" id="roomLevelName">05 摄影师AI街拍造假</h2>
+        <div id="roomLevelTip" style="font-size:13px;color:#ffd98a"></div>
+        <select id="roomLevelSel" class="lv-select"></select>
+      </div>
+      <div class="players-grid" id="playersGrid"></div>
+    </div>
+    <div class="invite-box">
+      <span class="ib-label">邀请链接</span>
+      <span class="ib-link" id="inviteLink">创建房间后生成</span>
+      <button class="btn small ghost" onclick="copyInvite()">复制</button>
+    </div>
+    <div class="room-hint" id="roomHint"></div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn small ghost" id="leaveRoomBtn">退出房间</button>
+      <button class="btn small ghost" id="addBotBtn">🤖 补 AI 对手</button>
+      <button class="btn small cyan" id="readyBtn">准备</button>
+      <button class="btn" id="startBattleBtn" disabled>⚔️ 开始对战</button>
+    </div>
+  </div>
+</section>
+
+<!-- 联机排行榜 -->
+<section class="screen" id="mpleaderboard">
+  <div class="neon-title" style="font-size:52px" id="mpLbTitle">本局胜利 · 独家首爆！</div>
+  <div class="section-sub" id="mpLbSub" style="margin-bottom:18px">第05关 · TOP 1 登顶</div>
+  <div class="panel leaderboard">
+    <div class="lb-head"><div>名次</div><div>玩家</div><div>玩家昵称</div><div>稿件评定</div><div>结局</div><div>证据/耗时</div><div>热度</div><div>积分</div></div>
+    <div id="mpLbBody"></div>
+  </div>
+  <div class="btn-row" style="margin-top:20px">
+    <button class="btn small ghost" id="mpBackBtn">🏠 返回大厅</button>
+    <button class="btn small" id="mpRetryBtn">⚔️ 再来一局</button>
+    <button class="btn small gold" id="mpBackRoomBtn">📋 返回房间</button>
+  </div>
+</section>
+
+<!-- 开局倒计时 -->
+<div class="overlay countdown" id="countdown"></div>
+
+<!-- 剧情弹窗 -->
+<div class="overlay" id="storyOverlay">
+  <div class="modal">
+    <div class="modal-close">✕</div>
+    <div class="neon-title" id="storyTitle">第01关 · 游戏主播直播间</div>
+    <div class="divider">📖 剧情简介 📖</div>
+    <div id="storyBody"></div>
+    <div class="modal-foot"><button class="btn" id="storyStartBtn">🔍 开始搜证</button></div>
+  </div>
+</div>
+
+<!-- 满分线说明弹窗 -->
+<div class="overlay" id="quotaOverlay">
+  <div class="modal quota-modal">
+    <div class="neon-title" style="font-size:32px">🎯 本关满分线</div>
+    <div class="section-sub" id="quotaSub" style="margin-bottom:10px"></div>
+    <p id="quotaText" class="quota-text"></p>
+    <div class="modal-foot"><button class="btn" id="quotaStartBtn">🔍 知道了，开始搜证</button></div>
+  </div>
+</div>
+
+<!-- 规则弹窗 -->
+<div class="overlay" id="rulesOverlay">
+  <div class="modal">
+    <div class="modal-close">✕</div>
+    <div class="neon-title" style="font-size:36px">玩法规则</div>
+    <div class="section-sub">找破绽 · 写爆款 · 冲热搜</div>
+    <div class="rule-list">
+      <div class="rule-item">🔍 <b>搜证规则</b><br>左右两图为同场景，左为官方精修图，右为真实抓拍图。点击任意破绽位置取证，点错不扣分。同一数字标记的多个位置算同一处证据。</div>
+      <div class="rule-item">🎯 <b>满分线</b><br>第1~5关分别找到 3 / 5 / 6 / 7 / 9 处即拿满搜证分，超额每处 +2 分（最多 +10）。开局会弹窗说明本关满分线。</div>
+      <div class="rule-item">🖼️ <b>只能用 3 张证据</b><br>版面有限，发稿前只能挑 3 张证据，系统不显示任何「重要度」——哪条最致命要靠你自己判。</div>
+      <div class="rule-item">✍️ <b>三份稿子语气一样</b><br>三份候选稿都是同一套中性爆料口吻，区别只在把哪条证据拎上标题；押中最重要那条，热度最高。</div>
+      <div class="rule-item">🏆 <b>结算与联机</b><br>综合分 = 搜证达标 + 选证命中 + 搜证时效 + 标题话题力。联机模式走实时服务器：把邀请链接发给好友（手机、电脑都能进），房主点开始后同一秒开抢。</div>
+    </div>
+    <div class="section-sub" style="margin-top:14px">快捷键：空格键暂停 / 继续</div>
+  </div>
+</div>
+
+<!-- 暂停弹窗 -->
+<div class="overlay" id="pauseOverlay">
+  <div class="modal" style="max-width:480px;text-align:center">
+    <div class="neon-title" style="font-size:36px">⏸ 搜证暂停</div>
+    <p style="margin:16px 0;color:#b8a9d9">计时已停止，喝口水再回来吧~</p>
+    <div class="modal-foot">
+      <button class="btn small" id="resumeBtn">继续搜证</button>
+      <button class="btn small cyan" id="restartBtn">重新开始</button>
+      <button class="btn small ghost" id="quitBtn">退出本关</button>
+    </div>
+  </div>
+</div>
+
+<!-- 提示弹窗 -->
+<div class="overlay" id="hintOverlay">
+  <div class="modal" style="max-width:470px;text-align:center">
+    <div class="neon-title" style="font-size:28px">💡 破绽提示</div>
+    <p id="hintText" style="margin:16px 0 6px;color:#e9e0ff;font-size:15px;line-height:1.8"></p>
+    <p id="hintSub" style="margin:0 0 16px;color:#a99ec6;font-size:13px"></p>
+    <div class="modal-foot"><button class="btn small gold" id="hintOkBtn">知道了，去点它</button></div>
+  </div>
+</div>
+
+<!-- 背景音乐播放器 -->
+<div class="music-widget" id="musicWidget">
+  <div class="music-disc" id="musicDisc">🎵</div>
+  <div class="music-info">
+    <div class="music-title" id="musicTitle">热搜找不同 · 配乐</div>
+    <div class="music-sub" id="musicSub">准备播放</div>
+  </div>
+  <button class="music-btn" id="musicToggle" title="播放 / 暂停">▶</button>
+  <button class="music-btn" id="musicMute" title="静音 / 取消静音">🔊</button>
+</div>
+
+<!-- 静态资源清单：让发布链路把 scenes / audio 一起打包（页面里由 JS 动态引用） -->
+<div class="asset-manifest" aria-hidden="true">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch1_official.webp" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch1_real.webp" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch2_official.webp" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch2_real.webp" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch3_official.webp" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch3_real.webp" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch4_official.webp" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch4_real.jpg" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch5_official.webp" alt="">
+  <img loading="lazy" decoding="async" src="assets/scenes/ch5_real.webp" alt="">
+  <audio preload="none" src="assets/audio/home.mp3"></audio>
+  <audio preload="none" src="assets/audio/mp_room.mp3"></audio>
+  <audio preload="none" src="assets/audio/publish.mp3"></audio>
+  <audio preload="none" src="assets/audio/final.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch1_search.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch2_search.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch3_search.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch4_search.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch5_search.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch1_win.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch2_win.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch3_win.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch4_win.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch5_win.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch1_fail.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch2_fail.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch3_fail.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch4_fail.mp3"></audio>
+  <audio preload="none" src="assets/audio/ch5_fail.mp3"></audio>
+</div>
+
+<script src="js/data.js?v=32"></script>
+<script src="js/net.js?v=32"></script>
+<script src="js/app.js?v=32"></script>
+<script async src="js/mqtt.min.js?v=32"></script>
+</body>
+</html>
