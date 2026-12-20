@@ -42,6 +42,8 @@ const State = {
     lastProgAt: -99, // 上次发送进度时的秒数（用于 5 秒保活）
     expandLive: false, // 战况面板是否展开（默认只显示前 3 名）
     stateDirty: false, // C1②：房间有变动、需要发快照（攒着，到最小间隔统一发）
+    stateSeq: 0, // B5：发快照用的递增版本号（房主专用）
+    lastStateV: 0, // B5：收快照时记下的最新版本号（防旧快照回盖）
   },
 };
 
@@ -2143,6 +2145,7 @@ function createRoom(level) {
   State.mp.joinDeadline = 0;
   State.mp.lastStateAt = Date.now();
   State.mp.lastPush = 0;
+  State.mp.stateSeq = 0; // B5：新房间版本号从零开始
   State.mp.firstDoneAt = 0;
   State.mp.room = {
     code,
@@ -2175,6 +2178,7 @@ function joinRoom(code) {
   State.mp.lastStateAt = Date.now();
   State.mp.joinDeadline = Date.now() + 9000;
   State.mp.lastPush = 0;
+  State.mp.lastStateV = 0; // B5：进新房间，版本号记录清零
   State.mp.firstDoneAt = 0;
   State.mp.eggsLeft = 3;
   State.mp.splats = {};
@@ -2213,6 +2217,8 @@ function leaveRoom() {
   State.mp.isHost = false;
   State.mp.joinDeadline = 0;
   State.mp.lastStateAt = 0;
+  State.mp.stateSeq = 0; // B5
+  State.mp.lastStateV = 0; // B5
   State.mp.firstDoneAt = 0;
   State.mode = "single";
   showScreen("lobby");
@@ -2293,6 +2299,9 @@ function mpPublishState() {
   // 本地 room 保留完整字段（踢僵尸、鸡蛋计数还要用），只精简"线上副本"
   const wire = {
     ...room,
+    // B5：递增版本号。不同中转站快慢不一，后到的旧快照会把房间状态
+    // 往回盖；接收方只接受版本号更大的（版本号只随线上副本发，本地不存）
+    v: ++State.mp.stateSeq,
     players: room.players.map((p) => {
       const { host, total, eggs, lastSeen, ...rest } = p;
       return rest;
@@ -2337,6 +2346,9 @@ function takeOverRoom() {
   });
   State.mp.lastStateAt = Date.now();
   State.mp.lastPush = 0;
+  // B5：版本号从旧房主最后一条快照接着数，这样我发的第一条快照
+  // 对其他人来说也是"更新的"，不会被他们自己的防回盖检查丢掉
+  State.mp.stateSeq = State.mp.lastStateV || 0;
   mpPublishState();
   renderRoom();
   toast("房主已离线，你已接管这个房间 👑", 3000);
@@ -2426,6 +2438,12 @@ function onMpMessage(msg) {
 function applyRoomState(r) {
   if (!r || String(r.code) !== String(State.mp.code)) return;
   if (r.hostId === getMyId()) return;
+  // B5：只接受更新的快照——旧快照可能经慢的中转站晚到，把刚点的准备、
+  // 刚变的状态往回盖。旧版本房主的快照没有版本号，照常接受（和原来一样）
+  if (r.v != null) {
+    if (r.v <= State.mp.lastStateV) return;
+    State.mp.lastStateV = r.v;
+  }
   // B2：关卡号必须合法、玩家列表必须是数组，否则整条快照丢弃（防崩溃）
   if (!validLevel(r.level) || !Array.isArray(r.players)) return;
   if (r.players.length > MP_MAX) r.players = r.players.slice(0, MP_MAX);
