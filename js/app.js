@@ -2052,6 +2052,11 @@ function mpInit() {
     updateNetBadge();
     if ($("#lobby").classList.contains("active")) renderLobby();
   };
+  // B7：大厅每 5 秒自己重画一次——过期的死房间名片到点就消失，
+  // 不用等下一条消息碰巧触发重画（只在大厅界面时画，开销忽略）
+  setInterval(() => {
+    if ($("#lobby").classList.contains("active")) renderLobby();
+  }, 5000);
   updateNetBadge();
   addEventListener("beforeunload", () => {
     if (!State.mp.room) return;
@@ -2334,6 +2339,7 @@ function mpPublishState() {
     count: room.players.length,
     max: MP_MAX,
     status: room.status,
+    at: Date.now(), // B7：发送时间戳，接收方据此认出死房间的旧名片
   });
 }
 function prunePlayers() {

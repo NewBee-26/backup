@@ -362,8 +362,14 @@ const Net = {
     const now = Date.now(),
       out = [];
     this.lobby.forEach((v, code) => {
-      if (now - v.at < 16000 && v.meta && v.meta.code)
-        out.push(Object.assign({}, v.meta, { age: now - v.at }));
+      if (!v.meta || !v.meta.code) return;
+      // B7：优先按名片自带的发送时间算年龄（房主设备盖的戳）——
+      // 中转站会把死房间的旧名片反复重新投递，按接收时间算每次都会
+      // "复活"16 秒；按发送时间算，旧名片一眼认出。旧版本房主的名片
+      // 没盖戳，退回按接收时间算（老行为）。房主设备时间慢 16 秒以上时
+      // 他的房间不在大厅显示（计划里已接受的代价），房号/链接不受影响
+      const age = v.meta.at != null ? now - v.meta.at : now - v.at;
+      if (age < 16000) out.push(Object.assign({}, v.meta, { age }));
     });
     return out.sort((a, b) => (b.count || 0) - (a.count || 0));
   },
