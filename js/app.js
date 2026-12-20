@@ -2327,7 +2327,7 @@ function onMpMessage(msg) {
           $("#game").classList.contains("active") ||
           $("#room").classList.contains("active")
         )
-          renderMpProgress();
+          scheduleMpProgress();
       }
       break;
     case "egg":
@@ -2337,7 +2337,7 @@ function onMpMessage(msg) {
       if (room) {
         const p = room.players.find((x) => x.id === msg.id);
         if (p) p.result = msg.result;
-        renderMpProgress();
+        scheduleMpProgress();
         checkMpDone();
       }
       break;
@@ -2370,7 +2370,7 @@ function applyRoomState(r) {
     toast(`已加入「${r.name}」`, 2200);
   }
   if ($("#room").classList.contains("active")) renderRoom();
-  renderMpProgress();
+  scheduleMpProgress();
 }
 function onHello(p) {
   const room = State.mp.room;
@@ -2430,7 +2430,7 @@ function onPeerBye(msg) {
     mpMarkDirty();
   }
   renderRoom();
-  renderMpProgress();
+  scheduleMpProgress();
 }
 
 /* ---------- 房间界面 ---------- */
@@ -2765,7 +2765,7 @@ function setupBots() {
           total,
           elapsed: t,
         });
-        renderMpProgress();
+        scheduleMpProgress();
         if (t >= targetTime) {
           clearInterval(timer);
           const pickedEvs = ch.evidences.filter(
@@ -2818,6 +2818,16 @@ function setupBots() {
 }
 
 /* ---------- 实时战况面板 ---------- */
+// C1⑤：消息驱动的重绘攒 0.2 秒画一次——同一波消息合并成一次整块重画，
+// 省电，也降低"按钮刚好在点击瞬间被重建"的概率；玩家自己的操作仍立即画
+let mpRenderTimer = null;
+function scheduleMpProgress() {
+  if (mpRenderTimer) return;
+  mpRenderTimer = setTimeout(() => {
+    mpRenderTimer = null;
+    renderMpProgress();
+  }, 200);
+}
 function renderMpProgress() {
   const el = $("#mpTop3");
   if (!el) return;
@@ -2963,7 +2973,7 @@ function applyEgg(msg) {
     showEggFullscreen(msg.name);
     toast(`😱 被 ${msg.name || "对手"} 扔了鸡蛋，满屏蛋液！`);
   }
-  renderMpProgress();
+  scheduleMpProgress();
 }
 /* 兜底：把所有蛋液痕迹清干净，绝不留存 */
 function clearAllEggVisuals() {
