@@ -1,5 +1,6 @@
 # 内部优化方案文档（含漏洞细节，不进仓库）
 OPTIMIZATION_PLAN.md
+BUG_TRIAGE.md
 
 # Claude Code 会话数据
 .claude/
