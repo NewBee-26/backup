@@ -1958,6 +1958,42 @@ function escapeHtml(s) {
       ],
   );
 }
+
+/* ---------- B2：外来消息安全闸门 ---------- */
+// 中转站是公开的，任何人都能往里发消息。这里统一清洗外来数据：
+// 防恶意代码注入（头像白名单）、异常数值撑爆界面（数字设上限）。
+// 注意：公开中转站无法验证发送者身份，伪造别人 id 造假成绩这类事挡不住。
+const MP_GRADES = ["S+", "S", "A", "B", "C", "D", "F", "—"];
+
+// 数字清洗：不是数字就用兜底值，再限制在 [min, max] 之间
+function clampNum(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+// 关卡值校验：只认真实存在的关卡编号
+function validLevel(lv) {
+  return Number.isInteger(lv) && lv >= 0 && lv < CHAPTERS.length;
+}
+// 玩家数据清洗：头像只认内置 emoji（防注入恶意代码；BOT_AVATARS 都在
+// 白名单里，机器人不受影响），名字超长截断，进度数字限制在合理范围（就地修改）
+function sanitizePlayer(p, total) {
+  p.name = String(p.name || "吃瓜群众").slice(0, 12);
+  if (!MP_AVATARS.includes(p.avatar)) p.avatar = "🍉";
+  p.found = clampNum(p.found, 0, Math.max(1, total || 99), 0);
+  p.elapsed = clampNum(p.elapsed, 0, 86400, 0);
+}
+// 成绩清洗：评级只认已有档位，分数限制范围；整条不合格返回 null（调用方丢弃）
+function sanitizeResult(r) {
+  if (!r || typeof r !== "object") return null;
+  if (!MP_GRADES.includes(r.grade)) return null;
+  r.score = clampNum(r.score, -999, 9999, 0);
+  r.heat = clampNum(r.heat, 0, 99999, 0);
+  r.rank = clampNum(r.rank, 1, 99, 1);
+  r.credibility = clampNum(r.credibility, 0, 1, 0);
+  r.support = clampNum(r.support, 0, 1, 0);
+  return r;
+}
 function fmtTime(sec) {
   const s = Math.max(0, Math.round(sec || 0));
   return (
@@ -2333,21 +2369,24 @@ function onMpMessage(msg) {
       }
       break;
     case "level":
-      if (room && msg.id === room.hostId) {
+      // B2：只认房主发的（原有检查），且关卡号必须合法（防查不到关卡崩溃）
+      if (room && msg.id === room.hostId && validLevel(msg.level)) {
         room.level = msg.level;
         renderRoom();
       }
       break;
     case "start":
-      onBattleStart(msg);
+      // B2：开局只认房主发的，防止路人强迫全房间开始、清空大家进度
+      if (room && msg.from === room.hostId) onBattleStart(msg);
       break;
     case "progress":
       if (room) {
         const p = room.players.find((x) => x.id === msg.id);
         if (p) {
-          p.found = msg.found || 0;
-          p.elapsed = msg.elapsed || 0;
-          p.total = msg.total || p.total;
+          // B2：进度数字设上限，防异常值撑爆进度条
+          p.found = clampNum(msg.found, 0, Math.max(1, p.total || 99), 0);
+          p.elapsed = clampNum(msg.elapsed, 0, 86400, 0);
+          if (msg.total != null) p.total = clampNum(msg.total, 1, 99, p.total);
           p.online = true;
         }
         if (
@@ -2363,7 +2402,9 @@ function onMpMessage(msg) {
     case "result":
       if (room) {
         const p = room.players.find((x) => x.id === msg.id);
-        if (p) p.result = msg.result;
+        // B2：成绩过安全闸门，不合格（评级乱填、数据不是对象等）整条丢弃
+        const r = sanitizeResult(msg.result);
+        if (p && r) p.result = r;
         scheduleMpProgress();
         checkMpDone();
       }
@@ -2372,7 +2413,10 @@ function onMpMessage(msg) {
       onPeerBye(msg);
       break;
     case "kick":
-      if (msg.to === getMyId()) {
+      // B2：踢人只认房主发的，防止路人随便踢人。
+      // 注意：旧版本房主发踢人消息时没带发送者编号，会被这里忽略，
+      // 刷新页面换成新版本后恢复正常
+      if (room && msg.to === getMyId() && msg.from === room.hostId) {
         toast("你已被房主移出房间", 3200);
         leaveRoom();
       }
@@ -2382,11 +2426,16 @@ function onMpMessage(msg) {
 function applyRoomState(r) {
   if (!r || String(r.code) !== String(State.mp.code)) return;
   if (r.hostId === getMyId()) return;
+  // B2：关卡号必须合法、玩家列表必须是数组，否则整条快照丢弃（防崩溃）
+  if (!validLevel(r.level) || !Array.isArray(r.players)) return;
+  if (r.players.length > MP_MAX) r.players = r.players.slice(0, MP_MAX);
   State.mp.lastStateAt = Date.now();
   // C1⑧：快照是瘦身过的，把能推导的字段补回来——
   // host 由 hostId 推导（👑 显示要用）；total 查本地关卡表
-  const totalEvs = (CHAPTERS[r.level] || CHAPTERS[0]).evidences.length;
+  const totalEvs = CHAPTERS[r.level].evidences.length;
   r.players.forEach((p) => {
+    sanitizePlayer(p, totalEvs); // B2：清洗外来玩家数据
+    if (p.result != null) p.result = sanitizeResult(p.result);
     p.host = p.id === r.hostId;
     if (p.total == null) p.total = totalEvs;
   });
@@ -2415,6 +2464,9 @@ function applyRoomState(r) {
 function onHello(p) {
   const room = State.mp.room;
   if (!room || !p || !p.id || p.id === getMyId()) return;
+  // B2：头像过白名单（防注入恶意代码），名字超长截断
+  if (p.name) p.name = String(p.name).slice(0, 12);
+  if (p.avatar && !MP_AVATARS.includes(p.avatar)) p.avatar = "🍉";
   const exist = room.players.find((x) => x.id === p.id);
   if (exist) {
     exist.name = p.name || exist.name;
@@ -2664,6 +2716,8 @@ function onBattleStart(msg) {
     toast("房间已失效，请重新进入");
     return;
   }
+  // B2：关卡号非法，整条开局消息忽略（放在改任何状态之前）
+  if (msg.level != null && !validLevel(msg.level)) return;
   const roundId = msg.roundId || (room.roundId || 0) + 1;
   if (
     room.status === "playing" &&
@@ -2784,7 +2838,7 @@ function kickPlayer(id) {
   const p = room.players.find((x) => x.id === id);
   if (!p || p.id === getMyId()) return;
   room.players = room.players.filter((x) => x.id !== id);
-  if (!p.bot) Net.send({ t: "kick", to: id });
+  if (!p.bot) Net.send({ t: "kick", to: id, from: getMyId() }); // B2：带发送者编号，接收方才认房主
   mpPublishState();
   renderRoom();
   toast(`已将 ${p.name || "对方"} 移出房间`);
@@ -3031,8 +3085,12 @@ function throwEgg(targetId) {
 function applyEgg(msg) {
   const room = State.mp.room;
   if (!room) return;
+  // B2：扔蛋的双方必须都是房间里真实存在的玩家，
+  // 防伪造目标 id 制造垃圾数据、拼坏界面选择器
   const from = room.players.find((p) => p.id === msg.from);
-  if (from && from.id !== getMyId())
+  const target = room.players.find((p) => p.id === msg.target);
+  if (!from || !target) return;
+  if (from.id !== getMyId())
     from.eggs = Math.max(0, (from.eggs == null ? 3 : from.eggs) - 1);
   State.mp.splats[msg.target] = (State.mp.splats[msg.target] || 0) + 1;
   drawEggSplats(msg.target);
