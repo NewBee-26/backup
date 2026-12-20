@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>热搜找不同 · 火眼金睛辨真伪，抢先发稿冲热搜！</title>
-<link rel="stylesheet" href="css/style.css?v=35">
+<link rel="stylesheet" href="css/style.css?v=36">
 </head>
 <body>
 <canvas id="particles"></canvas>
@@ -29,6 +29,7 @@
       <button class="btn cyan" id="homeCreateBtn">🏠 创建房间</button>
       <button class="btn gold" id="homeJoinBtn">🚪 加入房间</button>
       <button class="btn small ghost" id="homeBoardBtn">🏆 玩家排行榜</button>
+      <button class="btn small ghost" id="homeAchBtn">🎖️ 成就图鉴</button>
     </div>
     <div class="section-sub" style="margin-top:10px">五章剧情 · 细节搜证 · 发文博弈 · AI主编点评 · 实时多人对战</div>
   </div>
@@ -56,6 +57,17 @@
   <div class="section-sub">实时更新 · 同一位玩家重玩后，新成绩会覆盖旧成绩</div>
   <div class="panel board-panel board-mount" id="boardList"></div>
   <button class="btn small ghost" id="renameBtn" style="margin-top:14px">✏️ 换个名字</button>
+</section>
+
+<!-- 成就图鉴 -->
+<section class="screen" id="achievements">
+  <div class="navbar">
+    <button class="btn small ghost nav-back" id="achBackBtn">‹ 返回</button>
+    <div class="neon-title" style="font-size:34px">成就图鉴</div>
+    <span class="ach-count" id="achCount">0/4</span>
+  </div>
+  <div class="section-sub">隐藏成就 · 解锁前只有一句暗示，解锁后公开真相</div>
+  <div class="ach-grid" id="achList"></div>
 </section>
 
 <!-- 关卡选择 -->
@@ -423,9 +435,9 @@
   <audio preload="none" src="assets/audio/ch5_fail.mp3"></audio>
 </div>
 
-<script src="js/data.js?v=33"></script>
+<script src="js/data.js?v=34"></script>
 <script src="js/net.js?v=33"></script>
-<script src="js/app.js?v=40"></script>
+<script src="js/app.js?v=41"></script>
 <!-- mqtt 库不再预载：首次进入大厅/榜单/房间时由 net.js 的 _loadLib 按需注入 -->
 </body>
 </html>

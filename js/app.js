@@ -244,6 +244,31 @@ const Board = {
 };
 
 /* ---------- 屏幕切换 ---------- */
+// 成就图鉴：未解锁只给暗示，解锁后公开条件
+function renderAchievements() {
+  const list = $("#achList");
+  if (!list) return;
+  const gotCount = ACHIEVEMENTS.filter((a) =>
+    Save.achievements.includes(a.id),
+  ).length;
+  $("#achCount").textContent = `${gotCount}/${ACHIEVEMENTS.length}`;
+  list.innerHTML = ACHIEVEMENTS.map((a) => {
+    const unlocked = Save.achievements.includes(a.id);
+    return `<div class="ach-card${unlocked ? " got" : ""}">
+      <div class="ach-icon">${unlocked ? a.icon : "🔒"}</div>
+      <div class="ach-body">
+        <div class="ach-name">${unlocked ? a.name : "？？？"}</div>
+        <div class="ach-desc">${unlocked ? a.desc : a.hint}</div>
+      </div>
+      <div class="ach-state">${unlocked ? "已解锁" : "未解锁"}</div>
+    </div>`;
+  }).join("");
+}
+function updateHomeBadges() {
+  const b = $("#homeAchBtn");
+  if (b)
+    b.innerHTML = `🎖️ 成就图鉴 <span class="ach-mini">${Save.achievements.length}/${ACHIEVEMENTS.length}</span>`;
+}
 function showScreen(id) {
   $$(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
   $$(".overlay").forEach((o) => o.classList.remove("active"));
@@ -259,6 +284,8 @@ function showScreen(id) {
     renderLobby();
   }
   if (id === "levels") hydrateLevelThumbs();
+  if (id === "home") updateHomeBadges();
+  if (id === "achievements") renderAchievements();
   if (id === "board") {
     Board.render();
     Net.watchLobby();
@@ -316,7 +343,13 @@ function musicKeyForScreen(id) {
     return State.result.outcome === "cleared" ? `ch${n}_fail` : `ch${n}_win`;
   }
   if (id === "lobby" || id === "room") return "mp_room";
-  if (id === "home" || id === "levels" || id === "namegate" || id === "board")
+  if (
+    id === "home" ||
+    id === "levels" ||
+    id === "namegate" ||
+    id === "board" ||
+    id === "achievements"
+  )
     return "home";
   if (["selectevidence", "publish", "hotsearch", "post", "review"].includes(id))
     return "publish";
@@ -3210,6 +3243,10 @@ function bindEvents() {
     };
   const boardBtn = $("#homeBoardBtn");
   if (boardBtn) boardBtn.onclick = () => showScreen("board");
+  const achBtn = $("#homeAchBtn");
+  if (achBtn) achBtn.onclick = () => showScreen("achievements");
+  const achBackBtn = $("#achBackBtn");
+  if (achBackBtn) achBackBtn.onclick = () => showScreen("home");
   const boardBackBtn = $("#boardBackBtn");
   if (boardBackBtn) boardBackBtn.onclick = () => showScreen("home");
   const resultBoardBtn = $("#resultBoardBtn");
