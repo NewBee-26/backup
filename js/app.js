@@ -2251,7 +2251,18 @@ function mpPublishState() {
   room.players.forEach((p) => {
     p.host = p.id === room.hostId;
   });
-  Net.send({ t: "state", room }, true);
+  // C1⑧：发出去的快照瘦身——host/total/eggs/lastSeen 不随快照发：
+  // host 接收方按 hostId 自己推导；total 查本地关卡表；eggs 没有任何代码读它；
+  // lastSeen 按房主设备时钟记的，跨设备有时差，接力房主据此踢人会误判。
+  // 本地 room 保留完整字段（踢僵尸、鸡蛋计数还要用），只精简"线上副本"
+  const wire = {
+    ...room,
+    players: room.players.map((p) => {
+      const { host, total, eggs, lastSeen, ...rest } = p;
+      return rest;
+    }),
+  };
+  Net.send({ t: "state", room: wire }, true);
   Net.sendLobby({
     code: room.code,
     name: room.name,
@@ -2282,6 +2293,12 @@ function takeOverRoom() {
   if (ids[0] !== getMyId()) return;
   State.mp.isHost = true;
   room.hostId = getMyId();
+  // C1⑧：快照不带 lastSeen，旧快照里的值又是按原房主时钟记的（有时差）。
+  // 接管后统一重置为"现在"，给所有人一个宽限期，等各自的 hello 来刷新
+  const now = Date.now();
+  room.players.forEach((p) => {
+    p.lastSeen = now;
+  });
   State.mp.lastStateAt = Date.now();
   State.mp.lastPush = 0;
   mpPublishState();
@@ -2366,6 +2383,13 @@ function applyRoomState(r) {
   if (!r || String(r.code) !== String(State.mp.code)) return;
   if (r.hostId === getMyId()) return;
   State.mp.lastStateAt = Date.now();
+  // C1⑧：快照是瘦身过的，把能推导的字段补回来——
+  // host 由 hostId 推导（👑 显示要用）；total 查本地关卡表
+  const totalEvs = (CHAPTERS[r.level] || CHAPTERS[0]).evidences.length;
+  r.players.forEach((p) => {
+    p.host = p.id === r.hostId;
+    if (p.total == null) p.total = totalEvs;
+  });
   const hadRoom = !!State.mp.room;
   const mine = r.players.find((p) => p.id === getMyId());
   const local = hadRoom
