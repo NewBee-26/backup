@@ -1217,6 +1217,13 @@ function showPublish() {
     '<span class="chip">暂无配图</span>';
   $("#publishHint").innerHTML =
     `配图 ${picked.length} 张 · ${State.early ? "抢先发稿" : "集齐后发稿"} · 用时 ${State.elapsed} 秒 · 三份稿子语气一致，差别只在把哪条证据拎上标题`;
+  // 联机等待面板复位：新一局恢复发文区（上一局提交成绩后它换成了等待面板）
+  const mpWait = $("#mpWaiting");
+  if (mpWait) mpWait.classList.add("hidden");
+  ["#articleGrid", "#confirmPubBtn", "#pubDraftTip"].forEach((sel) => {
+    const n = $(sel);
+    if (n) n.classList.remove("hidden");
+  });
   $("#articleGrid").innerHTML =
     State.drafts
       .map(
@@ -1579,7 +1586,7 @@ function confirmPublish() {
     persist();
     checkAchievements();
   } else {
-    mpSubmitResult();
+    if (mpSubmitResult()) showMpWaiting();
     return;
   }
   toast("📤 稿件已发布，正在冲热搜…", 1400);
@@ -2871,7 +2878,35 @@ function renderMpProgress() {
     .sort((a, b) => scoreOfPlayer(b) - scoreOfPlayer(a));
   // 默认只显示前 3 名；点"展开"看全部玩家（面板限高，内部滚动）
   const players = State.mp.expandLive ? all : all.slice(0, 3);
-  el.innerHTML = players
+  el.innerHTML = mpRowsHtml(players, all, total, ch);
+  // 发文页的等待面板（已提交成绩、等其他玩家时显示）：直接展示全部玩家
+  const waitWrap = $("#mpWaiting");
+  const waitList = $("#mpWaitingList");
+  if (waitWrap && waitList && !waitWrap.classList.contains("hidden")) {
+    waitList.innerHTML = mpRowsHtml(all, all, total, ch);
+    const we = $("#mpWaitEgg");
+    if (we) we.textContent = State.mp.eggsLeft;
+  }
+  // 展开/收起按钮放在面板标题栏右侧，保证任何时候都点得到
+  const tg = $("#mpLiveToggle");
+  if (tg) {
+    const needToggle = State.mp.expandLive || all.length > players.length;
+    tg.classList.toggle("hidden", !needToggle);
+    tg.textContent = State.mp.expandLive
+      ? all.length > players.length
+        ? `收起 ▴（还有 ${all.length - players.length} 人）`
+        : "收起 ▴"
+      : `展开 ▾（共 ${all.length} 人）`;
+  }
+  Object.keys(State.mp.splats).forEach((id) => {
+    if (State.mp.splats[id]) drawEggSplats(id);
+  });
+  const left = $("#eggLeft");
+  if (left) left.textContent = State.mp.eggsLeft;
+}
+// 生成战况行的 HTML：players=要显示的人，all=用于计算真实名次的全员
+function mpRowsHtml(players, all, total, ch) {
+  return players
     .map((p) => {
       const me = p.id === getMyId();
       const rank = all.indexOf(p) + 1; // 真实名次，不是我可能被追加的第 4 行
@@ -2889,22 +2924,6 @@ function renderMpProgress() {
     </div>`;
     })
     .join("");
-  // 展开/收起按钮放在面板标题栏右侧，保证任何时候都点得到
-  const tg = $("#mpLiveToggle");
-  if (tg) {
-    const needToggle = State.mp.expandLive || all.length > players.length;
-    tg.classList.toggle("hidden", !needToggle);
-    tg.textContent = State.mp.expandLive
-      ? all.length > players.length
-        ? `收起 ▴（还有 ${all.length - players.length} 人）`
-        : "收起 ▴"
-      : `展开 ▾（共 ${all.length} 人）`;
-  }
-  Object.keys(State.mp.splats).forEach((id) => {
-    if (State.mp.splats[id]) drawEggSplats(id);
-  });
-  const left = $("#eggLeft");
-  if (left) left.textContent = State.mp.eggsLeft;
 }
 function scoreOfPlayer(p) {
   if (p.result) return p.result.score;
@@ -3026,7 +3045,9 @@ function showEggFullscreen(name) {
 /* ---------- 交稿 / 结算 ---------- */
 function mpSubmitResult() {
   const room = State.mp.room;
-  if (!room) return;
+  if (!room) return false;
+  const me = room.players.find((p) => p.id === getMyId());
+  if (me && me.result) return false; // 已提交过：防止重复点击把成绩发两遍
   const r =
     State.result ||
     computeResult(
@@ -3039,7 +3060,6 @@ function mpSubmitResult() {
       true,
     );
   State.result = r;
-  const me = room.players.find((p) => p.id === getMyId());
   if (me) {
     me.result = r;
     me.found = State.found.size;
@@ -3050,6 +3070,18 @@ function mpSubmitResult() {
   State.timerId = null;
   if (State.mp.isHost) mpMarkDirty();
   checkMpDone();
+  return true;
+}
+// 联机提交成绩后：收起发文区，换成实时战况等待面板（等其他人交卷，期间还能扔鸡蛋）
+function showMpWaiting() {
+  ["#articleGrid", "#confirmPubBtn", "#pubDraftTip"].forEach((sel) => {
+    const n = $(sel);
+    if (n) n.classList.add("hidden");
+  });
+  const w = $("#mpWaiting");
+  if (w) w.classList.remove("hidden");
+  renderMpProgress();
+  toast("📤 战绩已提交，等待其他玩家完成…", 2600);
 }
 function checkMpDone() {
   const room = State.mp.room;
@@ -3349,6 +3381,14 @@ function bindEvents() {
   // 原来用 click（按下+抬起才算），如果手指抬起那刻面板刚好被消息重画，
   // 指尖下面的按钮已是新生成的，这次点击会被浏览器无声丢弃，感觉像"点了没反应"
   $("#mpTop3").addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".egg-btn");
+    if (b) {
+      e.preventDefault();
+      throwEgg(b.dataset.target);
+    }
+  });
+  // 等待面板（发文页）里的鸡蛋按钮同样按下即触发
+  $("#mpWaitingList").addEventListener("pointerdown", (e) => {
     const b = e.target.closest(".egg-btn");
     if (b) {
       e.preventDefault();

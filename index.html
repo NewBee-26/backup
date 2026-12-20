@@ -130,8 +130,14 @@
     <div class="panel evidence-summary" id="publishEvidence"></div>
     <div class="section-sub" id="publishHint"></div>
     <div class="article-grid" id="articleGrid"></div>
-    <div class="section-sub" style="margin-top:4px">三份稿子语气一致，差别只在把哪条证据拎上标题 · 押中最致命的，热度最高</div>
+    <div class="section-sub" id="pubDraftTip" style="margin-top:4px">三份稿子语气一致，差别只在把哪条证据拎上标题 · 押中最致命的，热度最高</div>
     <button class="btn" id="confirmPubBtn">确认发布</button>
+    <!-- 联机模式：提交成绩后的等待面板——实时展示全部玩家进度，等待期间还能扔鸡蛋 -->
+    <div id="mpWaiting" class="hidden" style="width:100%">
+      <div class="section-sub" style="font-size:18px;margin-top:14px">✓ 战绩已提交 · 等待其他玩家完成…</div>
+      <div class="section-sub">🥚 剩余鸡蛋 <b id="mpWaitEgg">0</b> · 等待期间还能继续扔</div>
+      <div class="mp-top3" id="mpWaitingList" style="margin-top:8px"></div>
+    </div>
   </div>
 </section>
 
