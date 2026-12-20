@@ -40,7 +40,8 @@ const State = {
     wasOffline: false,
     lastProgFound: -1, // 上次发送进度时的证据数（C1①：变了才发）
     lastProgAt: -99, // 上次发送进度时的秒数（用于 5 秒保活）
-    expandLive: false, // 战况面板是否展开（默认只显示前 3 名 + 我）
+    expandLive: false, // 战况面板是否展开（默认只显示前 3 名）
+    stateDirty: false, // C1②：房间有变动、需要发快照（攒着，到最小间隔统一发）
   },
 };
 
@@ -1932,9 +1933,12 @@ function showFinalSummary() {
 }
 
 /* ---------- 联机（真实多用户实时对战） ---------- */
-const MP_MAX = 100;
+const MP_MAX = 8; // 房间人数上限（C1⑨：按体验定为 8，想调改这里一处即可）
 const MP_AVATARS = ["😎", "🕵️", "📸", "🍉", "🔥", "🌙", "👀", "🎧"];
-const MP_STATE_MS = 2600; // 房主房间快照心跳
+const MP_STATE_MS = 2600; // 房主房间快照心跳（无人变动时的保鲜频率）
+// C1③：快照最小间隔——攒着的更新至少隔这么久才发一次，避免消息一多就刷屏
+const MP_STATE_MIN_WAIT = 1500; // 等待中
+const MP_STATE_MIN_PLAY = 3000; // 对战中
 const MP_PING_MS = 5000; // 玩家在线心跳
 const MP_TIMEOUT = 11000; // 多久收不到房主快照判定房主掉线
 
@@ -2194,7 +2198,11 @@ function mpLoop() {
     return;
   }
   if (mp.isHost && mp.room) {
-    if (now - (mp.lastPush || 0) >= MP_STATE_MS) {
+    const sincePush = now - (mp.lastPush || 0);
+    // C1②③：有攒着的更新时，到最小间隔就发；否则按心跳间隔发一次保鲜
+    const minMs =
+      mp.room.status === "playing" ? MP_STATE_MIN_PLAY : MP_STATE_MIN_WAIT;
+    if ((mp.stateDirty && sincePush >= minMs) || sincePush >= MP_STATE_MS) {
       prunePlayers();
       mpPublishState();
     }
@@ -2219,9 +2227,15 @@ function mpSendHello() {
     p: { id: getMyId(), name: myNickname(), avatar: myAvatar() },
   });
 }
+// C1②：房间有变动时只记一笔"待更新"，由 mpLoop 到点统一发快照，
+// 避免"每收到一条消息就发一次全量快照"
+function mpMarkDirty() {
+  State.mp.stateDirty = true;
+}
 function mpPublishState() {
   const room = State.mp.room;
   if (!room || !State.mp.isHost) return;
+  State.mp.stateDirty = false;
   State.mp.lastPush = Date.now();
   room.updatedAt = State.mp.lastPush;
   room.players.forEach((p) => {
@@ -2390,7 +2404,7 @@ function onHello(p) {
     });
     toast(`${p.name || "有玩家"} 加入了房间`);
   }
-  mpPublishState();
+  mpMarkDirty(); // C1②：hello 很频繁（每人 5 秒一条），攒着发
   renderRoom();
 }
 function onPeerBye(msg) {
@@ -2413,7 +2427,7 @@ function onPeerBye(msg) {
       return;
     }
   } else if (State.mp.isHost) {
-    mpPublishState();
+    mpMarkDirty();
   }
   renderRoom();
   renderMpProgress();
@@ -2561,7 +2575,7 @@ function toggleReady() {
   if (!me) return;
   me.ready = !me.ready;
   Net.send({ t: "ready", id: getMyId(), ready: me.ready });
-  if (State.mp.isHost) mpPublishState();
+  if (State.mp.isHost) mpMarkDirty();
   renderRoom();
 }
 function setRoomLevel(i) {
@@ -2776,7 +2790,7 @@ function setupBots() {
           );
           p.result = r;
           Net.send({ t: "result", id: p.id, result: r });
-          mpPublishState();
+          mpMarkDirty();
           checkMpDone();
         }
       }, 2000);
@@ -2928,7 +2942,7 @@ function throwEgg(targetId) {
   };
   Net.send(msg);
   applyEgg(msg);
-  if (State.mp.isHost) mpPublishState();
+  if (State.mp.isHost) mpMarkDirty();
   toast(`🥚 砸中 ${target.name} 的画面！`);
 }
 function applyEgg(msg) {
@@ -2997,7 +3011,7 @@ function mpSubmitResult() {
   Net.send({ t: "result", id: getMyId(), result: r });
   clearInterval(State.timerId);
   State.timerId = null;
-  if (State.mp.isHost) mpPublishState();
+  if (State.mp.isHost) mpMarkDirty();
   checkMpDone();
 }
 function checkMpDone() {
@@ -3138,7 +3152,7 @@ function mpForfeit() {
   };
   me.result = r;
   Net.send({ t: "result", id: getMyId(), result: r });
-  if (State.mp.isHost) mpPublishState();
+  if (State.mp.isHost) mpMarkDirty();
   checkMpDone();
 }
 
