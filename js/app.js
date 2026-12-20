@@ -38,6 +38,9 @@ const State = {
     joinDeadline: 0,
     firstDoneAt: 0,
     wasOffline: false,
+    lastProgFound: -1, // 上次发送进度时的证据数（C1①：变了才发）
+    lastProgAt: -99, // 上次发送进度时的秒数（用于 5 秒保活）
+    expandLive: false, // 战况面板是否展开（默认只显示前 3 名 + 我）
   },
 };
 
@@ -755,6 +758,8 @@ function beginSearch(opts) {
     "左右两图是同一场景 · 仔细比对每一处细节，找出被改动的破绽";
   $("#rushBtn").classList.add("hidden");
   $("#mpLive").classList.toggle("hidden", State.mode !== "mp");
+  // 联机模式不显示证据清单（顶栏已有证据计数，清单在联机里意义不大）
+  document.body.classList.toggle("mp-mode", State.mode === "mp");
   State.mp.eggsLeft = 3;
   State.mp.splats = {};
   $$(".egg-splat").forEach((s) => s.remove());
@@ -812,14 +817,23 @@ function tick() {
   updateTimer();
   // C4：停在选证页时每秒刷新"发文时效 %"，显示与实际衰减保持一致
   if ($("#selectevidence").classList.contains("active")) updatePickPreview();
+  // C1①：进度消息只在证据数变化时发，另外每 5 秒发一条保活（原来每秒必发）
   if (State.mode === "mp" && State.mp.room) {
-    Net.send({
-      t: "progress",
-      id: getMyId(),
-      found: State.found.size,
-      total: CHAPTERS[State.chapterIndex].evidences.length,
-      elapsed: State.elapsed,
-    });
+    const found = State.found.size;
+    if (
+      found !== State.mp.lastProgFound ||
+      State.elapsed - State.mp.lastProgAt >= 5
+    ) {
+      State.mp.lastProgFound = found;
+      State.mp.lastProgAt = State.elapsed;
+      Net.send({
+        t: "progress",
+        id: getMyId(),
+        found,
+        total: CHAPTERS[State.chapterIndex].evidences.length,
+        elapsed: State.elapsed,
+      });
+    }
   }
 }
 function updateTimer() {
@@ -2614,6 +2628,8 @@ function onBattleStart(msg) {
   State.mp.firstDoneAt = 0;
   State.mp.eggsLeft = 3;
   State.mp.splats = {};
+  State.mp.lastProgFound = -1; // C1①：新一局重置进度节流，开局立即报一次
+  State.mp.lastProgAt = -99;
   $$(".egg-splat").forEach((e) => e.remove());
   $$(".mini-screen").forEach((e) => {
     e.classList.remove("egg-covered");
@@ -2802,26 +2818,36 @@ function renderMpProgress() {
   const all = room.players
     .slice()
     .sort((a, b) => scoreOfPlayer(b) - scoreOfPlayer(a));
-  const players = all.slice(0, 6);
+  // 默认只显示前 3 名；点"展开"看全部玩家（面板限高，内部滚动）
+  const players = State.mp.expandLive ? all : all.slice(0, 3);
   el.innerHTML = players
-    .map((p, i) => {
+    .map((p) => {
       const me = p.id === getMyId();
+      const rank = all.indexOf(p) + 1; // 真实名次，不是我可能被追加的第 4 行
       const done = !!p.result;
       const found = p.found || 0;
       const pct = done ? 100 : Math.min(100, Math.round((found / total) * 100));
       return `<div class="mp-row${me ? " me" : ""}${p.online === false ? " offline" : ""}">
-      <span class="mmedal">${["🥇", "🥈", "🥉"][i] || i + 1}</span>
+      <span class="mmedal">${["🥇", "🥈", "🥉"][rank - 1] || rank}</span>
       <span class="mavatar">${p.avatar || "🍉"}</span>
       <span class="mname">${escapeHtml(p.name)}${me ? "（我）" : ""}${p.host ? " 👑" : ""}</span>
       <span class="mbar"><i style="width:${pct}%"></i></span>
-      <span class="mstat">${done ? `<b class="mdone">已发稿 ${p.result.score}分</b>` : `${found}/${total} · ${fmtTime(p.elapsed)}`}</span>
+      <span class="mstat">${done ? `<b class="mdone">已发稿 ${p.result.score}分</b>` : `${found}/${total}`}</span>
       <span class="mini-screen" data-target="${p.id}" style="background-image:url('${ch.real}')"></span>
       ${me ? '<span class="egg-ph"></span>' : `<button class="egg-btn" data-target="${p.id}"${State.mp.eggsLeft <= 0 ? " disabled" : ""} title="扔鸡蛋糊住对方画面">🥚</button>`}
     </div>`;
     })
     .join("");
-  if (all.length > players.length) {
-    el.innerHTML += `<div class="mp-more">还有 ${all.length - players.length} 位玩家在抢稿…</div>`;
+  // 展开/收起按钮放在面板标题栏右侧，保证任何时候都点得到
+  const tg = $("#mpLiveToggle");
+  if (tg) {
+    const needToggle = State.mp.expandLive || all.length > players.length;
+    tg.classList.toggle("hidden", !needToggle);
+    tg.textContent = State.mp.expandLive
+      ? all.length > players.length
+        ? `收起 ▴（还有 ${all.length - players.length} 人）`
+        : "收起 ▴"
+      : `展开 ▾（共 ${all.length} 人）`;
   }
   Object.keys(State.mp.splats).forEach((id) => {
     if (State.mp.splats[id]) drawEggSplats(id);
