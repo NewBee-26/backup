@@ -3188,6 +3188,11 @@ function showMpLeaderboard() {
   clearInterval(State.timerId);
   State.timerId = null;
   clearBots();
+  // 一局到结算页就算结束：房间状态改回"等待中"，否则房主点"再来一局"
+  // 会被"本局还在进行中"永远挡住（初版就有的老 bug：状态只在"返回房间"
+  // 按钮里重置，而"再来一局"不经过那里）。房主顺手广播，其他人随快照同步
+  room.status = "waiting";
+  if (State.mp.isHost) mpMarkDirty();
   const rows = room.players
     .filter((p) => p.result || p.round === room.roundId)
     .sort(
