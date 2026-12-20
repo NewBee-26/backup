@@ -1436,8 +1436,8 @@ function computeResult(
       : hotRatio >= 0.6
         ? "标题指向次重点"
         : "标题押偏了";
-  const boardHeat = heat * (0.72 + (0.28 * baseScore) / 100);
-  const rank = 1 + getHotBase().filter((h) => h.heat > boardHeat).length;
+  // D-a（裁决：统一口径）：排名与显示都用 heat，所见即所得；原 boardHeat 加权已废弃
+  const rank = 1 + getHotBase().filter((h) => h.heat > heat).length;
   const comment = editorComment(ch, {
     score,
     heat,
@@ -1489,7 +1489,6 @@ function computeResult(
     early,
     selectedCount: selEvs.length,
     rank,
-    boardHeat: Math.round(boardHeat),
     evTag,
     timeTag,
     artTag,
@@ -3076,7 +3075,6 @@ function mpForfeit() {
     early: false,
     selectedCount: 0,
     rank: 99,
-    boardHeat: 0,
   };
   me.result = r;
   Net.send({ t: "result", id: getMyId(), result: r });
