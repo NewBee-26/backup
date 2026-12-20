@@ -581,8 +581,9 @@ const BOT_NAMES = [
   "热搜冲浪手",
   "娱乐侦探",
   "瓜田守望者",
+  "前线瓜记者",
 ];
-const BOT_AVATARS = ["🕵️", "📸", "🌙", "🔥", "🍉", "👀"];
+const BOT_AVATARS = ["🕵️", "📸", "🌙", "🔥", "🍉", "👀", "🎧"];
 
 const ACHIEVEMENTS = [
   {

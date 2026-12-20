@@ -2344,6 +2344,12 @@ function onMpMessage(msg) {
     case "bye":
       onPeerBye(msg);
       break;
+    case "kick":
+      if (msg.to === getMyId()) {
+        toast("你已被房主移出房间", 3200);
+        leaveRoom();
+      }
+      break;
   }
 }
 function applyRoomState(r) {
@@ -2475,8 +2481,11 @@ function renderRoom() {
     room.players
       .map((p) => {
         const me = p.id === getMyId();
+        // 等待中、我是房主时，可以给其他成员（AI 或真人）显示移出按钮
+        const canKick = State.mp.isHost && !me && room.status !== "playing";
         return `<div class="player-card${p.host ? " host" : ""}${me ? " me" : ""}${p.online === false ? " offline" : ""}">
       ${p.host ? '<div class="crown">👑</div>' : ""}
+      ${canKick ? `<button class="kick-btn" onclick="kickPlayer('${p.id}')" title="移出房间">✕</button>` : ""}
       <div class="avatar">${p.avatar || "🍉"}</div>
       <div class="pname">${escapeHtml(p.name)}${me ? "（我）" : ""}</div>
       <div class="ready-badge ${p.ready ? "" : "waiting"}">${p.ready ? "已准备" : "准备中…"}</div>
@@ -2701,10 +2710,15 @@ function addBots() {
     toast("对战进行中，下一局再用 AI 补齐");
     return;
   }
-  let i = 0;
-  while (room.players.length < MP_MAX && i < BOT_NAMES.length) {
-    const n = BOT_NAMES[i],
-      av = BOT_AVATARS[i];
+  // 补满为止；名字不够就循环用并加序号兜底（如"吃瓜课代表 2"），
+  // tries 上限防止极端情况下（名字全撞）死循环
+  let i = 0,
+    tries = 0;
+  while (room.players.length < MP_MAX && tries < 64) {
+    const n =
+      BOT_NAMES[i % BOT_NAMES.length] +
+      (i >= BOT_NAMES.length ? ` ${Math.floor(i / BOT_NAMES.length) + 1}` : "");
+    const av = BOT_AVATARS[i % BOT_AVATARS.length];
     if (!room.players.some((p) => p.name === n)) {
       room.players.push({
         id: "bot_" + Math.random().toString(36).slice(2, 8),
@@ -2723,10 +2737,23 @@ function addBots() {
       });
     }
     i++;
+    tries++;
   }
   mpPublishState();
   renderRoom();
   toast("已补入 AI 对手，人少也能试玩");
+}
+// 房主把成员（AI 或真人）移出房间；被踢的真人会收到 kick 消息自动退回大厅
+function kickPlayer(id) {
+  const room = State.mp.room;
+  if (!room || !State.mp.isHost || room.status === "playing") return;
+  const p = room.players.find((x) => x.id === id);
+  if (!p || p.id === getMyId()) return;
+  room.players = room.players.filter((x) => x.id !== id);
+  if (!p.bot) Net.send({ t: "kick", to: id });
+  mpPublishState();
+  renderRoom();
+  toast(`已将 ${p.name || "对方"} 移出房间`);
 }
 function setupBots() {
   if (!State.mp.isHost) return;
