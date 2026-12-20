@@ -37,7 +37,7 @@ body::before {
 
 /* 装饰粒子：更大、更夸张的悬浮动画 */
 .deco { position: fixed; z-index: 2; pointer-events: none; opacity: .95; filter: drop-shadow(0 0 20px rgba(255,100,200,.9)) drop-shadow(0 0 40px rgba(255,63,164,.5)); will-change: transform; }
-.deco.cam { top: 5%; left: 2%; font-size: 76px; animation: floatBig 4.6s ease-in-out infinite; }
+.deco.cam { top: 9%; left: 2%; font-size: 76px; animation: floatBig 4.6s ease-in-out infinite; }
 .deco.melon { bottom: 3%; right: 2%; font-size: 92px; animation: floatBig 5.2s ease-in-out infinite reverse; }
 .deco.fire1 { top: 14%; right: 4%; font-size: 52px; animation: flickerBig 1.7s ease-in-out infinite; }
 .deco.fire2 { bottom: 16%; left: 3%; font-size: 58px; animation: flickerBig 2s ease-in-out infinite .5s; }
@@ -107,6 +107,8 @@ body::before {
 @keyframes marquee { from { transform: translateX(20%); } to { transform: translateX(-100%); } }
 .home-buttons { display: flex; gap: 20px; margin-top: 18px; flex-wrap: wrap; justify-content: center; }
 .home-buttons .btn { min-width: 200px; }
+/* 次级入口（排行榜/成就）与主操作分层，避免大小按钮混排 */
+.home-links { display: flex; gap: 14px; margin-top: 14px; justify-content: center; flex-wrap: wrap; }
 .rule-btn { position: fixed; top: 26px; right: 34px; z-index: 30; width: 54px; height: 54px; border-radius: 50%; font-size: 26px; cursor: pointer; border: 2px solid rgba(255,255,255,.5); background: radial-gradient(circle at 30% 30%,#c084fc,#7b2ff7); color: #fff; box-shadow: 0 0 22px rgba(192,132,252,.8); animation: pulseGlow 2.4s ease-in-out infinite; }
 @keyframes pulseGlow { 50% { box-shadow: 0 0 42px rgba(192,132,252,1); transform: scale(1.06); } }
 .words-row { display:flex; gap:14px; margin-top:4px; }
@@ -114,9 +116,10 @@ body::before {
 
 /* 关卡选择 */
 #levels { justify-content: flex-start; padding-top: 26px; }
-.navbar { width: min(1180px, 92vw); display:flex; align-items:center; justify-content:center; position: relative; margin-bottom: 8px; }
+.navbar { width: min(1180px, 92vw); display:flex; align-items:center; justify-content:center; gap:12px; position: relative; margin-bottom: 8px; }
 .navbar .neon-title { font-size: 44px; }
-.nav-back { position:absolute; left:0; top:50%; transform:translateY(-50%); }
+/* 返回按钮统一固定到视口左上角，所有页面位置一致（不随 navbar 高度/换行漂移） */
+.nav-back { position:fixed; left:16px; top:16px; z-index:60; }
 .levels-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; width: min(1180px, 92vw); margin-top: 22px; }
 .level-card {
   position: relative; height: 210px; border-radius: 20px; padding: 14px; cursor: pointer; overflow: hidden;
@@ -850,6 +853,9 @@ body::before {
   .words-row span { font-size: 11px; padding: 4px 10px; }
   .home-buttons { width: 100%; gap: 10px; margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; }
   .home-buttons .btn { min-width: 0 !important; width: 100%; font-size: 14px; padding: 12px 8px; }
+  .home-buttons .btn:first-child { grid-column: 1 / -1; }
+  .home-links { width: 100%; gap: 10px; margin-top: 4px; display: grid; grid-template-columns: 1fr 1fr; }
+  .home-links .btn { width: 100%; }
   #home .section-sub { font-size: 11px; line-height: 1.6; text-align: center; }
 }
 @media (max-width: 380px) {
