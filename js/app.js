@@ -333,7 +333,6 @@ const AudioMgr = {
         this.playing = true;
         this.needGesture = false;
         this.updateUI();
-        this.prefetchAll();
       })
       .catch(() => {
         this.playing = false;
@@ -372,28 +371,9 @@ const AudioMgr = {
       this.warmed[key] = 0;
     }
   },
-  /* 首次出声后按顺序把全部曲子缓存成 blob：之后每次切屏都是零等待硬切 */
-  prefetchAll() {
-    if (this._pfAll) return;
-    this._pfAll = 1;
-    const order = Object.keys(TRACKS).filter((k) => k !== this.key);
-    const next = () => {
-      const k = order.shift();
-      if (!k) return;
-      if (this.blobs[k]) {
-        next();
-        return;
-      }
-      this.warm(k);
-      const t = setInterval(() => {
-        if (this.blobs[k] || !this.warmed[k]) {
-          clearInterval(t);
-          next();
-        }
-      }, 400);
-    };
-    next();
-  },
+  /* C3：不做全量预取（18 首约 19MB）。按需预热已覆盖所有界面：
+   * 启动时 warm home/mp_room/publish，openStory 时 warm 当前关三首（+ 第5关带 final），
+   * play() 也会 warm 当前曲，blob 未就绪时 applySrc 回退 URL 流式播放。 */
   ensureLoaded(key, cb) {
     if (this.blobs[key]) {
       cb && cb();
@@ -669,6 +649,7 @@ function openStory(i) {
   AudioMgr.warm("ch" + n + "_search");
   AudioMgr.warm("ch" + n + "_win");
   AudioMgr.warm("ch" + n + "_fail");
+  if (n === 5) AudioMgr.warm("final"); // 通关结算曲只给打到最后一关的人预取（C3）
   const ch = CHAPTERS[i];
   $("#storyTitle").textContent = `第${ch.id}关 · ${ch.title}`;
   $("#storyBody").innerHTML =
