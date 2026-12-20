@@ -3345,9 +3345,15 @@ function bindEvents() {
       beginSearch();
     };
   $("#rushBtn").onclick = () => finishSearch(true);
-  $("#mpTop3").addEventListener("click", (e) => {
+  // C1⑥：鸡蛋按钮"按下即触发"（pointerdown 在按下瞬间就生效）。
+  // 原来用 click（按下+抬起才算），如果手指抬起那刻面板刚好被消息重画，
+  // 指尖下面的按钮已是新生成的，这次点击会被浏览器无声丢弃，感觉像"点了没反应"
+  $("#mpTop3").addEventListener("pointerdown", (e) => {
     const b = e.target.closest(".egg-btn");
-    if (b) throwEgg(b.dataset.target);
+    if (b) {
+      e.preventDefault();
+      throwEgg(b.dataset.target);
+    }
   });
   $("#musicToggle").onclick = () => AudioMgr.toggle();
   $("#musicMute").onclick = () => AudioMgr.mute();
