@@ -2034,7 +2034,10 @@ function onNetReady() {
   if (mp.isHost) mpPublishState();
   else {
     mpSendHello();
-    mp.joinDeadline = Date.now() + 3500;
+    // C1⑦：断线重连后等房主快照的宽限期 3.5s→5s。
+    // 房主快照现在攒着发（C1③，对战中至少隔 3 秒），加上网络延迟，
+    // 3.5 秒可能刚好赶在快照到达前误判"房间没了"；5 秒留出富余
+    mp.joinDeadline = Date.now() + 5000;
   }
 }
 function onNetStatus(s) {
