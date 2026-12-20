@@ -2217,7 +2217,6 @@ function leaveRoom() {
   State.timerId = null;
   State.paused = false;
   closeOverlay("pauseOverlay");
-  setTimeout(() => Net.close(), 160);
   State.mp.room = null;
   State.mp.code = null;
   State.mp.isHost = false;
@@ -2227,6 +2226,10 @@ function leaveRoom() {
   State.mp.lastStateV = 0; // B5
   State.mp.firstDoneAt = 0;
   State.mode = "single";
+  // A3：别断开连接——大厅还要用它刷房间列表。把连接从房间频道
+  // 切到大厅频道（不断线、不重握手）。原来这里延迟 160ms 关闭连接，
+  // 会抢在"大厅要保持连接"之后执行，把大厅晾在"未连接"
+  Net.retopic("lobby");
   showScreen("lobby");
   renderLobby();
   updateNetBadge();
