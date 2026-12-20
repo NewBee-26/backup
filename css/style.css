@@ -845,8 +845,9 @@ body::before {
 
 /* v31 修订：首页在窄屏收拢 */
 @media (max-width: 900px) {
-  /* 首页是菜单页（无滚动需求），覆盖全局 flex-start，内容垂直居中；safe center 保证超矮屏仍可滚 */
-  #home { justify-content: center; justify-content: safe center; }
+  /* 首页是菜单页（无滚动需求），覆盖全局 flex-start，内容垂直居中；safe center 保证超矮屏仍可滚。
+     底部加 10vh 内边距 → 内容上抬约 5vh，做"视觉居中"（纯数学会显得偏低，且底部有固定音乐按钮） */
+  #home { justify-content: center; justify-content: safe center; padding-bottom: 10vh; }
   #home .home-inner { gap: 12px !important; width: 100%; padding: 0 4px; }
   #home .neon-title { font-size: clamp(30px, 11vw, 46px) !important; letter-spacing: 2px !important; text-align: center; line-height: 1.15; }
   .slogan-wrap { max-width: 100%; padding: 6px 14px; border-radius: 14px; }
