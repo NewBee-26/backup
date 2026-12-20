@@ -1514,9 +1514,10 @@ function confirmPublish() {
   );
   if (State.mode === "single") {
     Save.earlyCount += State.early ? 1 : 0;
+    // D-b：判定按字面写清——必须找齐全部证据（非 early 时其实必为全齐，此处消除 need 的误导写法）
     Save.fullCount +=
       !State.early &&
-      State.found.size >= (CHAPTERS[State.chapterIndex].need || 9)
+      State.found.size >= CHAPTERS[State.chapterIndex].evidences.length
         ? 1
         : 0;
     const cid = CHAPTERS[State.chapterIndex].id;
