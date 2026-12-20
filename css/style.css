@@ -233,7 +233,7 @@ body::before {
 .img-inner { position:absolute; }
 .img-inner img { display:block; width:100%; height:100%; background:#0d0a18; }
 .hit-layer { position:absolute; inset:0; cursor:crosshair; }
-.hotspot { position:absolute; border-radius:14px; cursor:crosshair; }
+/* C5：.hotspot 节点已不再创建，规则留作调试坐标用 .hotspot { position:absolute; border-radius:14px; cursor:crosshair; } */
 .found-mark { position:absolute; z-index:8; width:44px; height:44px; margin-left:-22px; margin-top:-22px; border-radius:50%; border:3px solid #4ade80; background:rgba(10,40,20,.55); color:#fff; font-size:20px; font-weight:900; display:grid; place-items:center; box-shadow:0 0 18px #4ade80,0 0 34px rgba(74,222,128,.5); animation:markIn .4s cubic-bezier(.2,1.6,.4,1) both; pointer-events:none; }
 @keyframes markIn { from{ transform:scale(0) rotate(-90deg); opacity:0 } to{ transform:none; opacity:1 } }
 .found-mark .idx { font-size:16px; }
@@ -722,6 +722,7 @@ body::before {
 .bscore { font-weight:900; color:#ffd45e; font-size:18px; text-align:right; }
 .binfo { font-size:12px; color:#b8a9d9; text-align:right; }
 .board-empty { padding:36px 10px; text-align:center; color:#cfc2e8; line-height:1.9; }
+.board-gap { text-align:center; font-size:12px; color:#b8a9d9; opacity:.75; margin-top:12px; letter-spacing:1px; }
 @media (max-width: 760px) {
   .name-wrap { margin-top: 10vh; padding: 22px 16px; }
   .name-wrap .neon-title { font-size: 28px !important; }

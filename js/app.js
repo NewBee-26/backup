@@ -137,10 +137,14 @@ const Board = {
   },
   save() {
     try {
-      localStorage.setItem(
-        this.KEY,
-        JSON.stringify(Array.from(this.map.values())),
-      );
+      // C6：本地缓存只留分数最高的 30 条 + 自己的条目（榜外也能显示自己名次）
+      const top = Array.from(this.map.values())
+        .sort((a, b) => b.score - a.score || a.at - b.at)
+        .slice(0, 30);
+      const me = (Save.realName || "").trim();
+      if (me && this.map.has(me) && !top.some((e) => e.name === me))
+        top.push(this.map.get(me));
+      localStorage.setItem(this.KEY, JSON.stringify(top));
     } catch (e) {}
   },
   total() {
@@ -205,21 +209,34 @@ const Board = {
     if (!boxes.length) return;
     const rows = this.rows();
     const me = (Save.realName || "").trim();
-    const html = !rows.length
-      ? `<div class="board-empty">还没有人上榜，你就是第一个 🏆<br><span style="font-size:12px;opacity:.7">打完一局会自动上榜</span></div>`
-      : `<div class="board-row board-head"><span>名次</span><span>玩家</span><span>总分</span><span>进度</span></div>` +
-        rows
-          .map((e, i) => {
-            const medal = ["🥇", "🥈", "🥉"][i] || i + 1;
-            const mine = me && e.name === me;
-            return `<div class="board-row${mine ? " me" : ""}">
+    let html;
+    if (!rows.length) {
+      html = `<div class="board-empty">还没有人上榜，你就是第一个 🏆<br><span style="font-size:12px;opacity:.7">打完一局会自动上榜</span></div>`;
+    } else {
+      const TOP = 30; // C6：页面只展示 Top 30，自己在榜外则底部单独显示
+      const head = `<div class="board-row board-head"><span>名次</span><span>玩家</span><span>总分</span><span>进度</span></div>`;
+      const rowHtml = (e, i) => {
+        const medal = ["🥇", "🥈", "🥉"][i] || i + 1;
+        const mine = me && e.name === me;
+        return `<div class="board-row${mine ? " me" : ""}">
           <span class="brank">${medal}</span>
           <span class="bname">${escapeHtml(e.name)}${mine ? " <b>（我）</b>" : ""}</span>
           <span class="bscore">${e.score}</span>
           <span class="binfo">${e.cleared || 0}/5 关 · ${e.grade || ""}</span>
         </div>`;
-          })
-          .join("");
+      };
+      const myIdx = me ? rows.findIndex((e) => e.name === me) : -1;
+      html = head + rows.slice(0, TOP).map(rowHtml).join("");
+      if (myIdx >= TOP) {
+        // 我在 30 名外：分隔线 + 我的真实排名行
+        html +=
+          `<div class="board-gap">—— 未进入 Top 30 ——</div>` +
+          rowHtml(rows[myIdx], myIdx);
+      } else if (myIdx === -1 && me) {
+        // 有名字但没成绩（0 分不上榜）
+        html += `<div class="board-gap">你还未上榜 · 打完一局会自动上榜</div>`;
+      }
+    }
     boxes.forEach((box) => {
       box.innerHTML = html;
     });
@@ -855,7 +872,10 @@ function drawHotspots() {
             m.innerHTML = '<span class="idx">✓</span>';
             layer.appendChild(m);
           }
-        } else {
+        }
+        /* C5：未找到时不再创建透明 .hotspot 节点——点击判定靠 handleSearchClick
+         * 的坐标计算，这些 div 无样式无事件，纯 DOM 残留。调试坐标时可临时恢复：
+        else {
           const d = document.createElement("div");
           d.className = "hotspot";
           d.style.left = r[0] + "%";
@@ -864,6 +884,7 @@ function drawHotspots() {
           d.style.height = r[3] - r[1] + "%";
           layer.appendChild(d);
         }
+        */
       });
     });
   });
