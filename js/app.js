@@ -130,7 +130,8 @@ const Board = {
       const raw = localStorage.getItem(this.KEY);
       if (raw)
         JSON.parse(raw).forEach((e) => {
-          if (e && e.name) this.map.set(e.name, e);
+          // 跳过历史遗留的 0 分条目（A6 清理）
+          if (e && e.name && e.score > 0) this.map.set(e.name, e);
         });
     } catch (e) {}
   },
@@ -156,6 +157,7 @@ const Board = {
   },
   ingest(name, data) {
     if (!name || !data || typeof data.score !== "number") return;
+    if (data.score <= 0) return; // 0 分条目直接丢弃（A6 清理，含 broker 上的历史垃圾）
     const cur = this.map.get(name);
     if (cur && cur.at && data.at && data.at < cur.at) return;
     this.map.set(name, {
@@ -177,6 +179,7 @@ const Board = {
     const name = (Save.realName || "").trim();
     if (!name) return;
     const total = this.total();
+    if (total <= 0) return; // 0 分 = 没玩过/没得分，不上榜（A6）
     const payload = {
       score: total,
       cleared: Save.cleared.length,
@@ -808,7 +811,10 @@ function updateEvCount() {
     $("#rushBtn").classList.remove("hidden");
   else $("#rushBtn").classList.add("hidden");
 }
+let stageResizeHandlers = []; // 当局图片的 resize 监听器，重建画面前先移除上一局的（A7）
 function renderGameImages() {
+  stageResizeHandlers.forEach((h) => removeEventListener("resize", h));
+  stageResizeHandlers = [];
   const ch = CHAPTERS[State.chapterIndex];
   const panels = [
     { cls: "", label: "官方洗白图", src: ch.official },
@@ -844,6 +850,7 @@ function renderGameImages() {
     if (img.complete) fit();
     else img.onload = fit;
     addEventListener("resize", fit);
+    stageResizeHandlers.push(fit);
     const layer = inner.querySelector(".hit-layer");
     layer.addEventListener("click", (e) => handleSearchClick(e, inner));
   });
@@ -1011,6 +1018,8 @@ function quitGame() {
 }
 function togglePause() {
   if (!State.timerId && !State.paused) return;
+  // 提示弹窗打开时禁止切暂停：防止弹窗展示答案期间计时被恢复（A4）
+  if ($("#hintOverlay").classList.contains("active")) return;
   State.paused = !State.paused;
   $("#pauseOverlay").classList.toggle("active", State.paused);
 }

@@ -265,7 +265,13 @@ const Net = {
       }
     }
     if (topic.indexOf(this.NS + "board/") === 0) {
-      const bkey = decodeURIComponent(topic.slice((this.NS + "board/").length));
+      // 解码兜底：broker 是公开的，任何人都能发畸形编码的主题，不能让 decodeURIComponent 炸掉消息处理（A5）
+      let bkey = topic.slice((this.NS + "board/").length);
+      try {
+        bkey = decodeURIComponent(bkey);
+      } catch (e) {
+        /* 畸形编码，用原文 */
+      }
       this.onBoard && this.onBoard(bkey, msg);
       return;
     }
