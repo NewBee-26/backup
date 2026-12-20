@@ -760,6 +760,8 @@ function tick() {
   if (State.paused) return;
   State.elapsed++;
   updateTimer();
+  // C4：停在选证页时每秒刷新"发文时效 %"，显示与实际衰减保持一致
+  if ($("#selectevidence").classList.contains("active")) updatePickPreview();
   if (State.mode === "mp" && State.mp.room) {
     Net.send({
       t: "progress",
